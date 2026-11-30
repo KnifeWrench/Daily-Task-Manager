@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { addDays, dateKey, moveTask, readTasks, rolloverTasks, setSubtaskCompleted, setTaskCompleted, weekStart } from '../src/tasks.ts'
+import { addDays, dateKey, DEFAULT_WORKING_DAYS, moveTask, readPlannerData, readTasks, rolloverTasks, setSubtaskCompleted, setTaskCompleted, weekStart, workingDateOnOrAfter } from '../src/tasks.ts'
 import type { Task } from '../src/tasks.ts'
 
 function task(id: string, date: string, completed = false): Task {
-  return { id, title: id, date, completed, subtasks: [] }
+  return { id, title: id, date, completed, important: false, subtasks: [] }
 }
 
 test('rollover appends unfinished tasks after existing tasks and leaves completed tasks in place', () => {
@@ -22,9 +22,75 @@ test('rollover appends unfinished tasks after existing tasks and leaves complete
 
 test('missed days produce the same ordering as successive daily rollovers', () => {
   const tasks = [task('old-1', '2026-11-27'), task('old-2', '2026-11-27'), task('middle', '2026-11-28'), task('recent', '2026-11-29'), task('today', '2026-11-30'), task('done', '2026-11-27', true)]
-  const daily = ['2026-11-28', '2026-11-29', '2026-11-30'].reduce(rolloverTasks, tasks)
+  const daily = ['2026-11-28', '2026-11-29', '2026-11-30'].reduce((current, day) => rolloverTasks(current, day), tasks)
   assert.deepEqual(rolloverTasks(tasks, '2026-11-30'), daily)
-  assert.deepEqual(daily.filter(item => !item.completed).map(item => item.id), ['today', 'recent', 'middle', 'old-1', 'old-2'])
+  assert.deepEqual(daily.filter(item => !item.completed).map(item => item.id), ['today', 'old-1', 'old-2', 'middle', 'recent'])
+})
+
+test('Friday tasks go straight to Monday at Saturday midnight after existing Monday plans', () => {
+  const tasks = [task('friday-1', '2026-11-27'), task('friday-2', '2026-11-27'), task('done', '2026-11-27', true), task('saturday', '2026-11-28'), task('monday', '2026-11-30')]
+  const rolled = rolloverTasks(tasks, '2026-11-28')
+  assert.deepEqual(rolled.filter(item => item.date === '2026-11-30').map(item => item.id), ['monday', 'friday-1', 'friday-2'])
+  assert.equal(rolled.find(item => item.id === 'done')?.date, '2026-11-27')
+  assert.equal(rolled.find(item => item.id === 'saturday')?.date, '2026-11-28')
+  assert.equal(rolloverTasks(rolled, '2026-11-28'), rolled)
+  const sunday = rolloverTasks(rolled, '2026-11-29')
+  assert.deepEqual(sunday.filter(item => item.date === '2026-11-30').map(item => item.id), ['monday', 'friday-1', 'friday-2', 'saturday'])
+})
+
+test('custom working weeks skip days off, including sparse weeks and year boundaries', () => {
+  const tuesdayToSaturday = [2, 3, 4, 5, 6]
+  assert.equal(rolloverTasks([task('saturday', '2026-11-28')], '2026-11-29', tuesdayToSaturday)[0].date, '2026-12-01')
+  assert.equal(rolloverTasks([task('friday', '2026-11-27')], '2026-11-28', [0, 1, 2, 3, 4, 5, 6])[0].date, '2026-11-28')
+  assert.equal(rolloverTasks([task('last-year', '2026-12-31')], '2027-01-01', [3])[0].date, '2027-01-06')
+  assert.equal(workingDateOnOrAfter('2026-03-07', DEFAULT_WORKING_DAYS), '2026-03-09')
+  assert.throws(() => rolloverTasks([], '2026-11-30', []))
+})
+
+test('catch-up matches daily processing through multiple weeks and custom days off', () => {
+  const start = '2026-10-23'
+  const tasks = Array.from({ length: 18 }, (_, index) => task(`task-${index}`, addDays(start, index), index === 4))
+  for (const pattern of [DEFAULT_WORKING_DAYS, [2, 3, 4, 5, 6], [3], [0, 1, 2, 3, 4, 5, 6]]) {
+    let daily = tasks
+    for (let offset = 1; offset <= 21; offset++) {
+      daily = rolloverTasks(daily, addDays(start, offset), pattern)
+      assert.deepEqual(rolloverTasks(tasks, addDays(start, offset), pattern), daily)
+    }
+  }
+})
+
+test('saved planner data migrates legacy tasks and validates working-day settings', () => {
+  const tasks = [task('a', '2026-11-30')]
+  assert.deepEqual(readPlannerData(JSON.stringify(tasks)), { tasks, workingDays: DEFAULT_WORKING_DAYS })
+  const data = { tasks, workingDays: [0, 2, 4] }
+  assert.deepEqual(readPlannerData(JSON.stringify(data)), data)
+  for (const workingDays of [[], [7], [-1], [1, 1], ['1'], [1.5], null]) {
+    assert.throws(() => readPlannerData(JSON.stringify({ tasks, workingDays })))
+  }
+  assert.throws(() => readPlannerData(JSON.stringify({ tasks: [{}], workingDays: [1] })))
+})
+
+test('importance migrates in both saved formats and rejects malformed flags', () => {
+  const legacy = { id: 'legacy', title: 'Existing task', date: '2026-11-30', completed: false, subtasks: [] }
+  const important = { ...task('important', '2026-11-30'), important: true }
+  const normal = task('normal', '2026-11-30')
+  const tasks = [legacy, important, normal]
+  const expected = [{ ...legacy, important: false }, important, normal]
+  assert.deepEqual(readPlannerData(JSON.stringify(tasks)), { tasks: expected, workingDays: DEFAULT_WORKING_DAYS })
+  const data = { tasks, workingDays: [0, 2, 4] }
+  assert.deepEqual(readPlannerData(JSON.stringify(data)), { ...data, tasks: expected })
+  for (const important of [null, 'true', 'false', 0, 1, [], {}]) {
+    assert.throws(() => readTasks(JSON.stringify([{ ...legacy, important }])))
+  }
+})
+
+test('important tasks retain their flag without overtaking existing plans on rollover or moves', () => {
+  const important = { ...task('important', '2026-11-27'), important: true }
+  const rolled = rolloverTasks([important, task('planned', '2026-11-30')], '2026-11-28')
+  assert.deepEqual(rolled, [task('planned', '2026-11-30'), { ...important, date: '2026-11-30' }])
+  const moved = moveTask(rolled, 'important', '2026-12-01')
+  assert.deepEqual(moved[1], { ...important, date: '2026-12-01' })
+  assert.equal(setTaskCompleted(moved[1], true).important, true)
 })
 
 test('moving tasks preserves other tasks, supports reorder and appends to another day', () => {

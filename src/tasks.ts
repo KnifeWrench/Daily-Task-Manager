@@ -9,7 +9,33 @@ export interface Task {
   title: string
   date: string
   completed: boolean
+  important: boolean
   subtasks: Subtask[]
+}
+
+export const DEFAULT_WORKING_DAYS: readonly number[] = [1, 2, 3, 4, 5]
+
+export interface PlannerData {
+  tasks: Task[]
+  workingDays: number[]
+}
+
+function isWorkingPattern(value: unknown): value is number[] {
+  return Array.isArray(value) && value.length > 0 && value.length <= 7 &&
+    value.every(day => Number.isInteger(day) && day >= 0 && day <= 6) &&
+    new Set(value).size === value.length
+}
+
+export function isWorkingDay(date: string, workingDays: readonly number[]): boolean {
+  return workingDays.includes(parseDate(date).getDay())
+}
+
+export function workingDateOnOrAfter(date: string, workingDays: readonly number[]): string {
+  for (let offset = 0; offset < 7; offset++) {
+    const candidate = addDays(date, offset)
+    if (isWorkingDay(candidate, workingDays)) return candidate
+  }
+  throw new Error('Choose at least one valid working day.')
 }
 
 export function dateKey(date = new Date()): string {
@@ -44,6 +70,7 @@ export function readTasks(value: string): Task[] {
       typeof task.id !== 'string' || !task.id || ids.has(task.id) ||
       typeof task.title !== 'string' || !task.title.trim() ||
       typeof task.completed !== 'boolean' || !isDateKey(task.date) ||
+      ('important' in task && typeof task.important !== 'boolean') ||
       !Array.isArray(task.subtasks)) {
       throw new Error('Saved task data is invalid.')
     }
@@ -58,18 +85,47 @@ export function readTasks(value: string): Task[] {
       ids.add(subtask.id)
     }
   }
-  return data
+  return data.map(task => ({ ...task, important: task.important ?? false }))
 }
 
-export function rolloverTasks(tasks: Task[], today: string): Task[] {
+export function readPlannerData(value: string): PlannerData {
+  const data: unknown = JSON.parse(value)
+  if (Array.isArray(data)) {
+    return { tasks: readTasks(value), workingDays: [...DEFAULT_WORKING_DAYS] }
+  }
+  if (!data || typeof data !== 'object' || !('tasks' in data) ||
+    !('workingDays' in data) || !isWorkingPattern(data.workingDays)) {
+    throw new Error('Saved working-day settings are invalid.')
+  }
+  return { tasks: readTasks(JSON.stringify(data.tasks)), workingDays: data.workingDays }
+}
+
+export function rolloverTasks(tasks: Task[], today: string, workingDays: readonly number[] = DEFAULT_WORKING_DAYS): Task[] {
+  if (!isWorkingPattern(workingDays)) throw new Error('Choose at least one valid working day.')
   const overdue = tasks.filter(task => task.date < today && !task.completed)
   if (!overdue.length) return tasks
-  // Later days come first, just as if each missed midnight had been processed.
-  overdue.sort((a, b) => b.date.localeCompare(a.date))
-  return [
-    ...tasks.filter(task => task.date >= today || task.completed),
-    ...overdue.map(task => ({ ...task, date: today })),
-  ]
+  const pending = new Map<string, Task[]>()
+  for (const task of overdue) {
+    const group = pending.get(task.date)
+    if (group) group.push(task)
+    else pending.set(task.date, [task])
+  }
+  const result = tasks.filter(task => task.date >= today || task.completed)
+  while (pending.size) {
+    const [source, nextScheduled = today] = [...pending.keys()].sort()
+    const moving = pending.get(source)
+    if (!moving) throw new Error('Missing tasks during rollover.')
+    pending.delete(source)
+    const tomorrow = addDays(source, 1)
+    // Skip empty dates, but merge behind existing plans before carrying forward again.
+    const destination = workingDateOnOrAfter(tomorrow > nextScheduled ? tomorrow : nextScheduled, workingDays)
+    if (destination < today) {
+      pending.set(destination, [...(pending.get(destination) ?? []), ...moving])
+    } else {
+      result.push(...moving.map(task => ({ ...task, date: destination })))
+    }
+  }
+  return result
 }
 
 export function moveTask(tasks: Task[], id: string, date: string, beforeId?: string): Task[] {
