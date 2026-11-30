@@ -1,0 +1,58 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700&family=Manrope:wght@400;500;600;650;700;750;800&display=swap');
+
+:root {
+  color-scheme: dark;
+  --base: #1e1e2e;
+  --mantle: #181825;
+  --crust: #11111b;
+  --surface-0: #313244;
+  --surface-1: #45475a;
+  --surface-2: #585b70;
+  --text: #cdd6f4;
+  --subtext: #bac2de;
+  --muted: #a6adc8;
+  --faint: #9399b2;
+  --mauve: #cba6f7;
+  --lavender: #b4befe;
+  --green: #a6e3a1;
+  --teal: #94e2d5;
+  --peach: #fab387;
+  --yellow: #f9e2af;
+  --red: #f38ba8;
+  --accent: var(--mauve);
+  --accent-hover: var(--lavender);
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, var(--base));
+  --accent-border: color-mix(in srgb, var(--accent) 45%, var(--surface-1));
+  --positive-soft: color-mix(in srgb, var(--green) 10%, var(--mantle));
+  --positive-border: color-mix(in srgb, var(--green) 30%, var(--surface-1));
+  --warning-soft: color-mix(in srgb, var(--yellow) 10%, var(--mantle));
+  --warning-border: color-mix(in srgb, var(--yellow) 35%, var(--surface-1));
+  --border: color-mix(in srgb, var(--surface-0) 65%, var(--surface-1));
+  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color: var(--text);
+  background: var(--base);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 360px; }
+button, input, textarea { font: inherit; }
+button, a, input, textarea { -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; color: inherit; }
+button { border: 0; background: none; }
+button:disabled { cursor: default; opacity: .35; }
+button, a, input, textarea { outline-offset: 4px; }
+:focus-visible { outline: 2px solid var(--accent); }
+button, a { touch-action: manipulation; }
+button svg { flex-shrink: 0; }
+a { color: inherit; }
+input, textarea { min-width: 0; color: var(--text); caret-color: var(--accent); }
+::selection { background: var(--accent); color: var(--base); }
+h1, h2, h3, p { margin: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
