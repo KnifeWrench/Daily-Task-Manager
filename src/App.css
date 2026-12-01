@@ -122,7 +122,9 @@ main { max-width: 1250px; margin: auto; padding: 45px 47px 26px; }
 .task { position: relative; border-top: 1px solid var(--border); }
 .task.is-important:not(.is-completed) { background: linear-gradient(90deg, color-mix(in srgb, var(--yellow) 7%, transparent), transparent 80%); box-shadow: inset 2px 0 0 var(--yellow); border-radius: 3px; }
 .task-main { display: flex; align-items: center; min-height: 50px; gap: 10px; }
-.drag-handle { width: 11px; display: flex; justify-content: center; color: var(--faint); cursor: grab; padding: 10px 0; flex-shrink: 0; }
+.drag-handle { width: 22px; display: flex; align-items: center; justify-content: center; align-self: stretch; color: var(--subtext); cursor: grab; padding: 0; flex-shrink: 0; border-radius: 5px; }
+.drag-handle svg { stroke-width: 3; flex-shrink: 0; }
+.drag-handle:hover { background: var(--accent-soft); color: var(--accent); }
 .drag-handle:active { cursor: grabbing; }
 .task-checkbox { appearance: none; margin: 0; width: 15px; height: 15px; flex-shrink: 0; border: 1.3px solid var(--faint); border-radius: 50%; background: var(--mantle); cursor: pointer; display: grid; place-items: center; }
 .task-checkbox:checked { background: var(--green); border-color: var(--green); }
