@@ -149,3 +149,35 @@ export function setSubtaskCompleted(task: Task, id: string, completed: boolean):
     subtasks: task.subtasks.map(subtask => subtask.id === id ? { ...subtask, completed } : subtask),
   }
 }
+
+export interface TextPart {
+  text: string
+  href?: string
+}
+
+const LINK_PATTERN = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(?:https?:\/\/|www\.)[^\s<>"]+/gi
+
+// Turns typed or pasted URLs (and [label](url) links) into parts that can be rendered as hyperlinks.
+export function linkify(value: string): TextPart[] {
+  const parts: TextPart[] = []
+  let last = 0
+  for (const match of value.matchAll(LINK_PATTERN)) {
+    let text = match[1]
+    let href = match[2]
+    let consumed = match[0]
+    if (!href) {
+      let url = match[0].replace(/[.,;:!?'"]+$/, '')
+      while (/[)\]}]$/.test(url) && (url.match(/[([{]/g)?.length ?? 0) < (url.match(/[)\]}]/g)?.length ?? 0)) url = url.slice(0, -1)
+      const www = /^www\./i.test(url)
+      if (url.length <= (www ? 4 : 8)) continue
+      consumed = url
+      text = url
+      href = www ? `https://${url}` : url
+    }
+    if (match.index > last) parts.push({ text: value.slice(last, match.index) })
+    parts.push({ text, href })
+    last = match.index + consumed.length
+  }
+  if (last < value.length) parts.push({ text: value.slice(last) })
+  return parts
+}

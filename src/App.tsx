@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { addDays, dateKey, DEFAULT_WORKING_DAYS, isDateKey, isWorkingDay, moveTask, parseDate, rolloverTasks, setSubtaskCompleted, setTaskCompleted, weekStart, workingDateOnOrAfter } from './tasks'
+import { addDays, dateKey, DEFAULT_WORKING_DAYS, isDateKey, isWorkingDay, linkify, moveTask, parseDate, rolloverTasks, setSubtaskCompleted, setTaskCompleted, weekStart, workingDateOnOrAfter } from './tasks'
 import type { PlannerData, Task } from './tasks'
 import { createBackup, LOCKS_UNAVAILABLE, PlannerConflictError, readBackup, readStoredPlanner, savePlanner, STORAGE_KEY } from './storage'
 import './App.css'
 
 const longDate = (date: string) => parseDate(date).toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' })
+function LinkedText({ text }: { text: string }) {
+  return <>{linkify(text).map((part, index) => part.href
+    ? <a key={index} className="task-link" href={part.href} target="_blank" rel="noopener noreferrer" onClick={event => event.stopPropagation()}>{part.text}</a>
+    : part.text)}</>
+}
+const LOAD_STEP = 7
 const shortMonth = (date: string) => parseDate(date).toLocaleDateString('en', { month: 'short' })
 const workingDayOptions = [
   { day: 1, label: 'Monday' }, { day: 2, label: 'Tuesday' },
@@ -66,6 +72,7 @@ function App() {
   const dateRef = useRef(today)
   const [start, setStart] = useState(() => weekStart(dateKey()))
   const [selected, setSelected] = useState(dateKey)
+  const [range, setRange] = useState(() => ({ from: dateKey(), to: addDays(dateKey(), LOAD_STEP - 1) }))
   const [month, setMonth] = useState(() => `${dateKey().slice(0, 7)}-01`)
   const [view, setView] = useState<'planner' | 'completed'>('planner')
   const [query, setQuery] = useState('')
@@ -167,6 +174,7 @@ function App() {
         setToday(currentDate)
         setStart(previous => previous === weekStart(previousDate) ? weekStart(currentDate) : previous)
         setSelected(previous => previous === previousDate ? currentDate : previous)
+        setRange(previous => previous.from === previousDate ? { from: currentDate, to: addDays(currentDate, LOAD_STEP - 1) } : previous)
         setMonth(previous => previous.slice(0, 7) === previousDate.slice(0, 7) ? `${currentDate.slice(0, 7)}-01` : previous)
       }
       if (loadFailedRef.current || !synchronize(true) || savingRef.current || !navigator.locks) return
@@ -219,18 +227,21 @@ function App() {
     }
   }, [addingDate, start, view])
 
-  const days = Array.from({ length: 7 }, (_, index) => addDays(start, index))
-  const weekTasks = tasks.filter(task => task.date >= start && task.date <= days[6])
+  const weekDays = Array.from({ length: 7 }, (_, index) => addDays(start, index))
+  const dayCount = Math.round((parseDate(range.to).getTime() - parseDate(range.from).getTime()) / 86400000) + 1
+  const days = Array.from({ length: dayCount }, (_, index) => addDays(range.from, index))
+  const weekTasks = tasks.filter(task => task.date >= start && task.date <= weekDays[6])
   const completed = weekTasks.filter(task => task.completed).length
   const percent = weekTasks.length ? Math.round(completed / weekTasks.length * 100) : 0
   const monthDate = parseDate(month)
   const monthGridStart = weekStart(month)
   const monthDays = Array.from({ length: 42 }, (_, index) => addDays(monthGridStart, index))
-  const weekLabel = `${shortMonth(start)} ${parseDate(start).getDate()} - ${shortMonth(days[6]) !== shortMonth(start) ? `${shortMonth(days[6])} ` : ''}${parseDate(days[6]).getDate()}, ${parseDate(days[6]).getFullYear()}`
+  const weekLabel = `${shortMonth(start)} ${parseDate(start).getDate()} - ${shortMonth(weekDays[6]) !== shortMonth(start) ? `${shortMonth(weekDays[6])} ` : ''}${parseDate(weekDays[6]).getDate()}, ${parseDate(weekDays[6]).getFullYear()}`
   const editDisabled = saving || loadFailed || !navigator.locks
 
   function goToDate(date: string) {
     setStart(weekStart(date))
+    setRange({ from: date, to: addDays(date, LOAD_STEP - 1) })
     setSelected(date)
     setMonth(`${date.slice(0, 7)}-01`)
   }
@@ -238,6 +249,7 @@ function App() {
   function shiftWeek(amount: number) {
     const next = addDays(start, amount * 7)
     setStart(next)
+    setRange({ from: next, to: addDays(next, LOAD_STEP - 1) })
     setSelected(next)
     setMonth(`${next.slice(0, 7)}-01`)
   }
@@ -383,7 +395,7 @@ function App() {
           </div>
           <div className="month-grid">
             {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, index) => <span className="weekday-initial" key={index}>{day}</span>)}
-            {monthDays.map(date => <button key={date} aria-label={longDate(date)} aria-current={date === today ? 'date' : undefined} className={`month-day ${!isWorkingDay(date, workingDays) ? 'non-working' : ''} ${date.slice(0, 7) !== month.slice(0, 7) ? 'other-month' : ''} ${date >= start && date <= days[6] ? 'in-week' : ''} ${date === selected ? 'selected' : ''} ${date === today ? 'is-today' : ''}`} onClick={() => goToDate(date)}>{parseDate(date).getDate()}{tasks.some(task => task.date === date && !task.completed) && <i />}</button>)}
+            {monthDays.map(date => <button key={date} aria-label={longDate(date)} aria-current={date === today ? 'date' : undefined} className={`month-day ${!isWorkingDay(date, workingDays) ? 'non-working' : ''} ${date.slice(0, 7) !== month.slice(0, 7) ? 'other-month' : ''} ${date >= start && date <= weekDays[6] ? 'in-week' : ''} ${date === selected ? 'selected' : ''} ${date === today ? 'is-today' : ''}`} onClick={() => goToDate(date)}>{parseDate(date).getDate()}{tasks.some(task => task.date === date && !task.completed) && <i />}</button>)}
           </div>
         </div>
         <div className="sidebar-note">
@@ -418,12 +430,14 @@ function App() {
               <div className="view-controls">{searchOpen && <input ref={searchRef} className="search-input" aria-label="Search tasks" placeholder="Find a task..." value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') { setSearchOpen(false); setQuery('') } }} />}<button className={`icon-button ${searchOpen ? 'selected-control' : ''}`} aria-label={searchOpen ? 'Close search' : 'Search tasks'} onClick={() => { setSearchOpen(!searchOpen); setQuery('') }}><Icon name={searchOpen ? 'close' : 'search'} size={18} /></button>{view === 'planner' && <><span className="control-divider" /><button className="completed-toggle" aria-label={hideCompleted ? 'Show completed' : 'Hide completed'} aria-pressed={hideCompleted} onClick={() => setHideCompleted(!hideCompleted)}><Icon name="circle" size={16} /><span>{hideCompleted ? 'Show completed' : 'Hide completed'}</span></button></>}</div>
             </div>
             <div className="week-strip">
-              {days.map(date => {
+              {weekDays.map(date => {
                 const count = tasks.filter(task => task.date === date && !task.completed).length
-                return <button key={date} title={!isWorkingDay(date, workingDays) ? 'Non-working day' : undefined} className={`week-day ${!isWorkingDay(date, workingDays) ? 'non-working' : ''} ${date === selected ? 'selected' : ''} ${date === today ? 'today' : ''}`} onClick={() => { setSelected(date); document.getElementById(`day-${date}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }}><span>{parseDate(date).toLocaleDateString('en', { weekday: 'short' })}</span><strong>{parseDate(date).getDate()}</strong><span className="day-dot-row">{count > 0 ? <><i /><span>{count} {count === 1 ? 'task' : 'tasks'}</span></> : <span className="no-tasks-dash">-</span>}</span>{date === today && <span className="today-marker" />}</button>
+                return <button key={date} title={!isWorkingDay(date, workingDays) ? 'Non-working day' : undefined} className={`week-day ${!isWorkingDay(date, workingDays) ? 'non-working' : ''} ${date === selected ? 'selected' : ''} ${date === today ? 'today' : ''}`} onClick={() => { setSelected(date); if (date < range.from || date > range.to) setRange({ from: date, to: addDays(date, LOAD_STEP - 1) }); window.setTimeout(() => document.getElementById(`day-${date}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 0) }}><span>{parseDate(date).toLocaleDateString('en', { weekday: 'short' })}</span><strong>{parseDate(date).getDate()}</strong><span className="day-dot-row">{count > 0 ? <><i /><span>{count} {count === 1 ? 'task' : 'tasks'}</span></> : <span className="no-tasks-dash">-</span>}</span>{date === today && <span className="today-marker" />}</button>
               })}
             </div>
             <div className="list-caption"><span>{view === 'completed' ? 'YOUR FINISHED TASKS' : 'YOUR WEEK, AT A GLANCE'}</span><span><Icon name="grip" size={13} />Drag tasks to make room</span></div>
+            <div className="days-scroll">
+            <button className="load-more-button" onClick={() => setRange(previous => ({ ...previous, from: addDays(previous.from, -LOAD_STEP) }))}><Icon name="up" size={15} />Load earlier days</button>
             <fieldset className="days" disabled={editDisabled} aria-label="Daily tasks">
               {days.map(date => {
                 const dayTasks = tasks.filter(task => task.date === date)
@@ -445,7 +459,7 @@ function App() {
                         <div className="task-main">
                           <span className="drag-handle" draggable={!editDisabled} onDragStart={event => { event.dataTransfer.setData('text/plain', task.id); event.dataTransfer.effectAllowed = 'move'; setDragging(task.id); setMenu(null) }} onDragEnd={() => { setDragging(null); setDropTarget(null) }} title="Drag to reorder or move to another day"><Icon name="grip" size={16} /></span>
                           <input className="task-checkbox" type="checkbox" checked={task.completed} aria-label={`Complete ${task.title}`} onChange={event => updateTasks(current => current.map(item => item.id === task.id ? setTaskCompleted(item, event.target.checked) : item))} />
-                          <button className="task-title" onClick={() => setEditor({ date, task })}>{task.title}</button>
+                          <div className="task-title" onClick={() => setEditor({ date, task })}><LinkedText text={task.title} /></div>
                           {task.subtasks.length > 0 && <span className="subtask-count"><Icon name="subtask" size={13} />{task.subtasks.filter(subtask => subtask.completed).length}/{task.subtasks.length}</span>}
                           <div className="task-actions">
                             <button className="icon-button importance-toggle" title={task.important ? 'Remove importance' : 'Mark as important'} aria-label={`Important: ${task.title}`} aria-pressed={task.important} onClick={() => updateTasks(current => current.map(item => item.id === task.id ? { ...item, important: !item.important } : item))}><Icon name="star" size={16} /></button>
@@ -460,7 +474,7 @@ function App() {
                           <button className="delete-action" onClick={async () => { if (window.confirm(`Delete "${task.title}" and its subtasks?`) && await updateTasks(current => current.filter(item => item.id !== task.id))) setMenu(null) }}><Icon name="trash" size={15} />Delete task</button>
                           <button className="close-menu" onClick={() => setMenu(null)}>Close</button>
                         </div>}
-                        {task.subtasks.length > 0 && <div className="subtasks">{task.subtasks.map(subtask => <div className={`subtask ${subtask.completed ? 'is-completed' : ''}`} key={subtask.id}><input className="task-checkbox" type="checkbox" checked={subtask.completed} aria-label={`Complete ${subtask.title}`} onChange={event => updateTasks(current => current.map(item => item.id === task.id ? setSubtaskCompleted(item, subtask.id, event.target.checked) : item))} /><span>{subtask.title}</span><button className="icon-button remove-subtask" aria-label={`Delete subtask ${subtask.title}`} onClick={() => updateTasks(current => current.map(item => item.id === task.id ? { ...item, subtasks: item.subtasks.filter(child => child.id !== subtask.id) } : item))}><Icon name="close" size={13} /></button></div>)}</div>}
+                        {task.subtasks.length > 0 && <div className="subtasks">{task.subtasks.map(subtask => <div className={`subtask ${subtask.completed ? 'is-completed' : ''}`} key={subtask.id}><input className="task-checkbox" type="checkbox" checked={subtask.completed} aria-label={`Complete ${subtask.title}`} onChange={event => updateTasks(current => current.map(item => item.id === task.id ? setSubtaskCompleted(item, subtask.id, event.target.checked) : item))} /><span><LinkedText text={subtask.title} /></span><button className="icon-button remove-subtask" aria-label={`Delete subtask ${subtask.title}`} onClick={() => updateTasks(current => current.map(item => item.id === task.id ? { ...item, subtasks: item.subtasks.filter(child => child.id !== subtask.id) } : item))}><Icon name="close" size={13} /></button></div>)}</div>}
                         {subtaskFor === task.id && <form className="subtask-form" onSubmit={async event => { event.preventDefault(); const form = event.currentTarget; const title = String(new FormData(form).get('subtask') ?? '').trim(); if (!title) return; if (await updateTasks(current => current.map(item => item.id === task.id ? { ...item, completed: false, subtasks: [...item.subtasks, { id: crypto.randomUUID(), title, completed: false }] } : item))) { form.reset(); setSubtaskFor(null) } }}><Icon name="subtask" size={16} /><input name="subtask" aria-label="Subtask title" placeholder="A small step..." required autoFocus maxLength={300} onInput={event => event.currentTarget.setCustomValidity(event.currentTarget.value.trim() ? '' : 'Please enter a subtask name.')} /><button type="submit">Add</button><button type="button" className="icon-button" aria-label="Cancel subtask" onClick={() => setSubtaskFor(null)}><Icon name="close" size={15} /></button></form>}
                       </article>
                     ))}</div>}
@@ -475,6 +489,8 @@ function App() {
                 )
               })}
             </fieldset>
+            <button className="load-more-button" onClick={() => setRange(previous => ({ ...previous, to: addDays(previous.to, LOAD_STEP) }))}><Icon name="down" size={15} />Load later days</button>
+            </div>
           </section>
           <footer className="planner-footer"><span><Icon name="arrow" size={16} />Unfinished tasks roll to the next working day. Completed ones stay put.</span><span>A little more present.</span></footer>
         </main>
