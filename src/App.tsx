@@ -230,9 +230,10 @@ function App() {
   const weekDays = Array.from({ length: 7 }, (_, index) => addDays(start, index))
   const dayCount = Math.round((parseDate(range.to).getTime() - parseDate(range.from).getTime()) / 86400000) + 1
   const days = Array.from({ length: dayCount }, (_, index) => addDays(range.from, index))
-  const weekTasks = tasks.filter(task => task.date >= start && task.date <= weekDays[6])
-  const completed = weekTasks.filter(task => task.completed).length
-  const percent = weekTasks.length ? Math.round(completed / weekTasks.length * 100) : 0
+  const todayTasks = tasks.filter(task => task.date === today)
+  const completed = todayTasks.filter(task => task.completed).length
+  const percent = todayTasks.length ? Math.round(completed / todayTasks.length * 100) : 0
+  const tomorrowCount = tasks.filter(task => task.date === addDays(today, 1) && !task.completed).length
   const monthDate = parseDate(month)
   const monthGridStart = weekStart(month)
   const monthDays = Array.from({ length: 42 }, (_, index) => addDays(monthGridStart, index))
@@ -414,9 +415,9 @@ function App() {
           <h1 className="sr-only">{view === 'planner' ? 'Daily planner' : 'Completed tasks'}</h1>
           {error && <div className="error-banner" role="alert"><span>{error}</span>{loadFailed ? <><button disabled={saving || !navigator.locks} onClick={resetStorage}>Reset local data</button><button onClick={() => setSettingsOpen(true)}>Backups</button></> : <button onClick={() => setError('')}>Dismiss</button>}</div>}
 
-          <section className="week-overview" aria-label="Weekly overview">
-            <div className="overview-copy"><span className="overview-icon"><Icon name="sun" size={24} /></span><div><h2>A little progress, every day</h2><p>{weekTasks.length ? `${weekTasks.length - completed} ${weekTasks.length - completed === 1 ? 'thing' : 'things'} to look forward to this week. You’ve got this.` : 'A fresh week, full of possibilities. Start with one small task.'}</p></div></div>
-            <div className="week-progress"><div><span><strong>{completed}</strong> / {weekTasks.length} completed</span><strong>{percent}%</strong></div><div className="progress-track" role="progressbar" aria-label="Weekly completion" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${percent}%` }} /></div></div>
+          <section className="week-overview" aria-label="Daily overview">
+            <div className="overview-copy"><span className="overview-icon"><Icon name="sun" size={24} /></span><div><h2>A little progress, every day</h2><p>{tomorrowCount ? `${tomorrowCount} ${tomorrowCount === 1 ? 'thing' : 'things'} to look forward to tomorrow. You’ve got this.` : 'Nothing planned for tomorrow yet. A fresh day, full of possibilities.'}</p></div></div>
+            <div className="week-progress"><div><span><strong>{completed}</strong> / {todayTasks.length} completed</span><strong>{percent}%</strong></div><div className="progress-track" role="progressbar" aria-label="Today's completion" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${percent}%` }} /></div></div>
           </section>
 
           <form className="quick-add-form" aria-label="Add task for today" onSubmit={event => addTask(event, dateKey())}>
