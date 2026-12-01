@@ -127,7 +127,7 @@ main { max-width: 1250px; margin: auto; padding: 45px 47px 26px; }
 .task-checkbox { appearance: none; margin: 0; width: 15px; height: 15px; flex-shrink: 0; border: 1.3px solid var(--faint); border-radius: 50%; background: var(--mantle); cursor: pointer; display: grid; place-items: center; }
 .task-checkbox:checked { background: var(--green); border-color: var(--green); }
 .task-checkbox:checked::after { content: ''; display: block; width: 6px; height: 3px; border-left: 1.5px solid var(--base); border-bottom: 1.5px solid var(--base); transform: rotate(-45deg) translateY(-1px); }
-.task-title { text-align: left; padding: 8px 0; font-size: 13px; color: var(--text); line-height: 1.6; overflow-wrap: anywhere; }
+.task-title { flex: 1; min-width: 0; cursor: pointer; text-align: left; padding: 8px 0; font-size: 13px; color: var(--text); line-height: 1.6; overflow-wrap: anywhere; }
 .day-card.non-working .task-title { color: var(--muted); }
 .is-completed > .task-main > .task-title, .subtask.is-completed > span { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint); }
 .subtask-count { margin-left: auto; display: flex; align-items: center; gap: 4px; font-size: 9px; color: var(--muted); white-space: nowrap; }
@@ -319,3 +319,8 @@ main { max-width: 1250px; margin: auto; padding: 45px 47px 26px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
 }
+
+.days-scroll { max-height: 70vh; overflow-y: auto; padding-right: 4px; display: flex; flex-direction: column; gap: 10px; }
+.load-more-button { display: flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; font-size: 10px; color: var(--muted); padding: 9px; border: 1px dashed var(--border); border-radius: 7px; background: transparent; }
+.load-more-button:hover { background: var(--accent-soft); color: var(--accent); }
+.task-link { color: var(--accent); text-decoration: underline; }

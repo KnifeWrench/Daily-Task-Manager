@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { addDays, dateKey, DEFAULT_WORKING_DAYS, moveTask, readPlannerData, readTasks, rolloverTasks, setSubtaskCompleted, setTaskCompleted, weekStart, workingDateOnOrAfter } from '../src/tasks.ts'
+import { addDays, dateKey, DEFAULT_WORKING_DAYS, linkify, moveTask, readPlannerData, readTasks, rolloverTasks, setSubtaskCompleted, setTaskCompleted, weekStart, workingDateOnOrAfter } from '../src/tasks.ts'
 import type { Task } from '../src/tasks.ts'
 
 function task(id: string, date: string, completed = false): Task {
@@ -125,4 +125,12 @@ test('saved tasks roundtrip and invalid storage is rejected rather than silently
   for (const value of ['not json', '{}', '[{}]', JSON.stringify([task('a', '2026-02-30')]), JSON.stringify([...tasks, ...tasks])]) {
     assert.throws(() => readTasks(value))
   }
+})
+
+test('linkify links typed urls, www hosts and markdown links without trailing punctuation', () => {
+  assert.deepEqual(linkify('See https://example.com/a(b), and www.test.org. [Docs](https://d.io)'), [
+    { text: 'See ' }, { text: 'https://example.com/a(b)', href: 'https://example.com/a(b)' },
+    { text: ', and ' }, { text: 'www.test.org', href: 'https://www.test.org' },
+    { text: '. ' }, { text: 'Docs', href: 'https://d.io' },
+  ])
 })
