@@ -233,7 +233,7 @@ function App() {
   const todayTasks = tasks.filter(task => task.date === today)
   const completed = todayTasks.filter(task => task.completed).length
   const percent = todayTasks.length ? Math.round(completed / todayTasks.length * 100) : 0
-  const tomorrowCount = tasks.filter(task => task.date === addDays(today, 1) && !task.completed).length
+  const tomorrowCount = tasks.filter(task => (task.date === addDays(today, 1) || task.date === today) && !task.completed).length
   const monthDate = parseDate(month)
   const monthGridStart = weekStart(month)
   const monthDays = Array.from({ length: 42 }, (_, index) => addDays(monthGridStart, index))
