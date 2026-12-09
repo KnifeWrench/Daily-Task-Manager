@@ -229,7 +229,12 @@ function App() {
 
   const weekDays = Array.from({ length: 7 }, (_, index) => addDays(start, index))
   const dayCount = Math.round((parseDate(range.to).getTime() - parseDate(range.from).getTime()) / 86400000) + 1
-  const days = Array.from({ length: dayCount }, (_, index) => addDays(range.from, index))
+  const needle = query.trim().toLowerCase()
+  const matches = (task: Task) => !needle || `${task.title} ${task.subtasks.map(subtask => subtask.title).join(' ')}`.toLowerCase().includes(needle)
+  // While searching, list every day with a match instead of only the loaded range.
+  const days = needle
+    ? [...new Set(tasks.filter(task => matches(task) && (view !== 'completed' || task.completed) && (!hideCompleted || view === 'completed' || !task.completed)).map(task => task.date))].sort()
+    : Array.from({ length: dayCount }, (_, index) => addDays(range.from, index))
   const todayTasks = tasks.filter(task => task.date === today)
   const completed = todayTasks.filter(task => task.completed).length
   const percent = todayTasks.length ? Math.round(completed / todayTasks.length * 100) : 0
@@ -438,11 +443,12 @@ function App() {
             </div>
             <div className="list-caption"><span>{view === 'completed' ? 'YOUR FINISHED TASKS' : 'YOUR WEEK, AT A GLANCE'}</span><span><Icon name="grip" size={13} />Drag tasks to make room</span></div>
             <div className="days-scroll">
-            <button className="load-more-button" onClick={() => setRange(previous => ({ ...previous, from: addDays(previous.from, -LOAD_STEP) }))}><Icon name="up" size={15} />Load earlier days</button>
+            {needle && days.length === 0 && <p className="no-results">No tasks match “{query.trim()}”.</p>}
+            {!needle && <button className="load-more-button" onClick={() => setRange(previous => ({ ...previous, from: addDays(previous.from, -LOAD_STEP) }))}><Icon name="up" size={15} />Load earlier days</button>}
             <fieldset className="days" disabled={editDisabled} aria-label="Daily tasks">
               {days.map(date => {
                 const dayTasks = tasks.filter(task => task.date === date)
-                const visible = dayTasks.filter(task => (view !== 'completed' || task.completed) && (!hideCompleted || view === 'completed' || !task.completed) && (!query || `${task.title} ${task.subtasks.map(subtask => subtask.title).join(' ')}`.toLowerCase().includes(query.toLowerCase())))
+                const visible = dayTasks.filter(task => (view !== 'completed' || task.completed) && (!hideCompleted || view === 'completed' || !task.completed) && matches(task))
                 const done = dayTasks.filter(task => task.completed).length
                 return (
                   <section key={date} id={`day-${date}`} className={`day-card ${!isWorkingDay(date, workingDays) ? 'non-working' : ''} ${date === today ? 'today-card' : ''} ${dropTarget === date ? 'drop-active' : ''}`}
@@ -450,7 +456,7 @@ function App() {
                     onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropTarget(null) }}
                     onDrop={event => { event.preventDefault(); dropTask(date) }}>
                     <div className="day-header">
-                      <div className="day-heading"><span className="day-number">{parseDate(date).getDate().toString().padStart(2, '0')}</span><h3>{parseDate(date).toLocaleDateString('en', { weekday: 'long' })}</h3>{date === today && <span className="today-badge">Today</span>}{date === addDays(today, 1) && <span className="tomorrow-label">Tomorrow</span>}{!isWorkingDay(date, workingDays) && <span className="day-off-label">Day off</span>}</div>
+                      <div className="day-heading"><span className="day-number">{parseDate(date).getDate().toString().padStart(2, '0')}</span><h3>{parseDate(date).toLocaleDateString('en', needle ? { weekday: 'long', month: 'short', year: 'numeric' } : { weekday: 'long' })}</h3>{date === today && <span className="today-badge">Today</span>}{date === addDays(today, 1) && <span className="tomorrow-label">Tomorrow</span>}{!isWorkingDay(date, workingDays) && <span className="day-off-label">Day off</span>}</div>
                       <div className="day-meta">{dayTasks.length > 0 && <span>{done}/{dayTasks.length}<span className="done-label"> done</span></span>}<button className="icon-button add-day-button" aria-label={`Add task for ${longDate(date)}`} onClick={() => beginAdding(date)}><Icon name="plus" size={18} /></button></div>
                     </div>
                     {visible.length > 0 && <div className="task-list">{visible.map(task => (
@@ -490,7 +496,7 @@ function App() {
                 )
               })}
             </fieldset>
-            <button className="load-more-button" onClick={() => setRange(previous => ({ ...previous, to: addDays(previous.to, LOAD_STEP) }))}><Icon name="down" size={15} />Load later days</button>
+            {!needle && <button className="load-more-button" onClick={() => setRange(previous => ({ ...previous, to: addDays(previous.to, LOAD_STEP) }))}><Icon name="down" size={15} />Load later days</button>}
             </div>
           </section>
           <footer className="planner-footer"><span><Icon name="arrow" size={16} />Unfinished tasks roll to the next working day. Completed ones stay put.</span><span>A little more present.</span></footer>
