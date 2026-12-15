@@ -8,10 +8,9 @@ export const EMPLOYEE_ID_PATTERN = /^[A-Za-z0-9._-]{1,32}$/
 const SCRIPT = `
 $ErrorActionPreference = 'Stop'
 Import-Module ActiveDirectory
-$id = $env:DAYLY_EMPLOYEE_ID
+$id = $env:DAYLY_USER_ID
 $nested = $env:DAYLY_NESTED -eq '1'
-$user = Get-ADUser -Filter "EmployeeID -eq '$id'" -Properties MemberOf, DisplayName
-if (-not $user) { @{ found = $false } | ConvertTo-Json -Compress; exit 0 }
+$user = Get-ADUser -Identity $id -Properties MemberOf, DisplayName
 if ($nested) {
   $groups = @(Get-ADGroup -LDAPFilter "(member:1.2.840.113556.1.4.1941:=$($user.DistinguishedName))" -Properties Description)
 } else {
@@ -27,7 +26,7 @@ if ($nested) {
 export function queryGroups(employeeId, nested, run = execFile) {
   return new Promise((resolve, reject) => {
     run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', SCRIPT], {
-      env: { ...process.env, DAYLY_EMPLOYEE_ID: employeeId, DAYLY_NESTED: nested ? '1' : '0' },
+      env: { ...process.env, DAYLY_USER_ID: employeeId, DAYLY_NESTED: nested ? '1' : '0' },
       timeout: 30000,
       maxBuffer: 16 * 1024 * 1024,
     }, (error, stdout, stderr) => {
@@ -37,22 +36,28 @@ export function queryGroups(employeeId, nested, run = execFile) {
   })
 }
 
-export function createGroupServer(query = queryGroups) {
-  return createServer(async (request, response) => {
+export function createGroupHandler(query = queryGroups) {
+  return async (request, response, next) => {
     const url = new URL(request.url ?? '/', 'http://localhost')
-    const send = (status, body) => {
-      response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
-      response.end(JSON.stringify(body))
-    }
-    if (request.method !== 'GET' || url.pathname !== '/api/ad-groups') return send(404, { error: 'Not found.' })
-    const employeeId = url.searchParams.get('employeeId') ?? ''
-    if (!EMPLOYEE_ID_PATTERN.test(employeeId)) return send(400, { error: 'Enter a valid employee ID.' })
+    if (url.pathname !== '/api/ad-groups') return next ? next() : send(response, 404, { error: 'Not found.' })
+    if (request.method !== 'GET') return send(response, 405, { error: 'Method not allowed.' })
+    const userId = url.searchParams.get('employeeId') ?? ''
+    if (!EMPLOYEE_ID_PATTERN.test(userId)) return send(response, 400, { error: 'Enter a valid user ID.' })
     try {
-      send(200, await query(employeeId, url.searchParams.get('nested') === '1'))
+      send(response, 200, await query(userId, url.searchParams.get('nested') === '1'))
     } catch (error) {
-      send(500, { error: error instanceof Error ? error.message : 'Active Directory query failed.' })
+      send(response, 500, { error: error instanceof Error ? error.message : 'Active Directory query failed.' })
     }
-  })
+  }
+}
+
+function send(response, status, body) {
+  response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+  response.end(JSON.stringify(body))
+}
+
+export function createGroupServer(query = queryGroups) {
+  return createServer(createGroupHandler(query))
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
