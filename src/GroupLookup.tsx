@@ -24,11 +24,11 @@ export function GroupLookup() {
       const response = await fetch(`/api/ad-groups?employeeId=${encodeURIComponent(id)}&nested=${nested ? 1 : 0}`)
       const body = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(body.error || 'Lookup failed.')
-      if (!body.found) throw new Error(`No user found with employee ID ${id}.`)
+      if (!body.found) throw new Error(`No user found with ID ${id}.`)
       setResult(body)
     } catch (caught) {
       setError(caught instanceof TypeError
-        ? 'Could not reach the local AD helper. Start it with "npm run ad-helper".'
+        ? 'Could not reach the app server. Run the app with "npm run dev" (or "npm run preview").'
         : caught instanceof Error ? caught.message : 'Lookup failed.')
     } finally {
       setLoading(false)
@@ -42,7 +42,7 @@ export function GroupLookup() {
     <main className="group-lookup">
       <h1 className="sr-only">AD group lookup</h1>
       <form className="quick-add-form" aria-label="Look up AD groups" onSubmit={lookup}>
-        <input aria-label="Employee ID" placeholder="Employee ID" value={employeeId} maxLength={32} autoComplete="off" required onChange={event => setEmployeeId(event.target.value)} />
+        <input aria-label="User ID" placeholder="User ID" value={employeeId} maxLength={32} autoComplete="off" required onChange={event => setEmployeeId(event.target.value)} />
         <label className="nested-option"><input type="checkbox" checked={nested} onChange={event => setNested(event.target.checked)} />Include nested groups</label>
         <button type="submit" className="primary-button" disabled={loading}>{loading ? 'Looking up...' : 'Look up'}</button>
       </form>

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import type { AddressInfo } from 'node:net'
 import { createGroupServer, EMPLOYEE_ID_PATTERN } from '../server/ad-groups.mjs'
 
-test('ad helper validates employee IDs and returns query results', async () => {
+test('ad helper validates user IDs and returns query results', async () => {
   const calls: unknown[][] = []
   const server = createGroupServer(async (...args: unknown[]) => { calls.push(args); return { found: true, groups: [] } })
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
