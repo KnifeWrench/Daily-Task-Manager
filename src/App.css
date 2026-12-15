@@ -327,3 +327,6 @@ main { max-width: 1250px; margin: auto; padding: 45px 47px 26px; }
 .load-more-button:hover { background: var(--accent-soft); color: var(--accent); }
 .task-link { color: var(--accent); text-decoration: underline; }
 .no-results { text-align: center; color: var(--muted); font-size: 12px; padding: 24px 0; }
+.subtask-handle { width: 16px; padding: 0; }
+.subtask.dragging { opacity: .45; }
+.subtask.drop-before { box-shadow: 0 -2px 0 var(--accent-border); }
