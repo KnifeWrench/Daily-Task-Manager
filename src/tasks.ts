@@ -181,3 +181,12 @@ export function linkify(value: string): TextPart[] {
   if (last < value.length) parts.push({ text: value.slice(last) })
   return parts
 }
+
+export function moveSubtask(task: Task, id: string, beforeId?: string): Task {
+  const subtask = task.subtasks.find(item => item.id === id)
+  if (!subtask || beforeId === id) return task
+  const remaining = task.subtasks.filter(item => item.id !== id)
+  const before = remaining.findIndex(item => item.id === beforeId)
+  const subtasks = before < 0 ? [...remaining, subtask] : [...remaining.slice(0, before), subtask, ...remaining.slice(before)]
+  return { ...task, subtasks }
+}

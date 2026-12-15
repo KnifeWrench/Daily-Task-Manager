@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { addDays, dateKey, DEFAULT_WORKING_DAYS, linkify, moveTask, readPlannerData, readTasks, rolloverTasks, setSubtaskCompleted, setTaskCompleted, weekStart, workingDateOnOrAfter } from '../src/tasks.ts'
+import { addDays, dateKey, DEFAULT_WORKING_DAYS, linkify, moveSubtask, moveTask, readPlannerData, readTasks, rolloverTasks, setSubtaskCompleted, setTaskCompleted, weekStart, workingDateOnOrAfter } from '../src/tasks.ts'
 import type { Task } from '../src/tasks.ts'
 
 function task(id: string, date: string, completed = false): Task {
@@ -133,4 +133,12 @@ test('linkify links typed urls, www hosts and markdown links without trailing pu
     { text: ', and ' }, { text: 'www.test.org', href: 'https://www.test.org' },
     { text: '. ' }, { text: 'Docs', href: 'https://d.io' },
   ])
+})
+
+test('moveSubtask reorders within a task and moves to the end without a target', () => {
+  const sub = (id: string) => ({ id, title: id, completed: false })
+  const task: Task = { id: 't', title: 't', date: '2026-01-05', completed: false, important: false, subtasks: [sub('a'), sub('b'), sub('c')] }
+  assert.deepEqual(moveSubtask(task, 'c', 'a').subtasks.map(item => item.id), ['c', 'a', 'b'])
+  assert.deepEqual(moveSubtask(task, 'a').subtasks.map(item => item.id), ['b', 'c', 'a'])
+  assert.equal(moveSubtask(task, 'a', 'a'), task)
 })
