@@ -4,22 +4,31 @@ import { pathToFileURL } from 'node:url'
 
 export const EMPLOYEE_ID_PATTERN = /^[A-Za-z0-9._-]{1,32}$/
 
-// The ID is passed through an environment variable, never interpolated into the script.
+// Uses the built-in ADSI searcher so the RSAT ActiveDirectory module is not required.
+// The ID is passed through an environment variable (and validated), never interpolated into the script.
 const SCRIPT = `
 $ErrorActionPreference = 'Stop'
-Import-Module ActiveDirectory
 $id = $env:DAYLY_USER_ID
 $nested = $env:DAYLY_NESTED -eq '1'
-$user = Get-ADUser -Identity $id -Properties MemberOf, DisplayName
-if ($nested) {
-  $groups = @(Get-ADGroup -LDAPFilter "(member:1.2.840.113556.1.4.1941:=$($user.DistinguishedName))" -Properties Description)
-} else {
-  $groups = @($user.MemberOf | Get-ADGroup -Properties Description)
+$searcher = [adsisearcher]"(&(objectCategory=person)(objectClass=user)(sAMAccountName=$id))"
+[void]$searcher.PropertiesToLoad.AddRange(@('displayname', 'samaccountname', 'distinguishedname'))
+$user = $searcher.FindOne()
+if (-not $user) { @{ found = $false } | ConvertTo-Json -Compress; exit 0 }
+$dn = [string]$user.Properties['distinguishedname'][0]
+$escaped = $dn.Replace('\\', '\\5c').Replace('*', '\\2a').Replace('(', '\\28').Replace(')', '\\29')
+$rule = if ($nested) { 'member:1.2.840.113556.1.4.1941:' } else { 'member' }
+$groupSearcher = [adsisearcher]"(&(objectCategory=group)($rule=$escaped))"
+$groupSearcher.PageSize = 1000
+[void]$groupSearcher.PropertiesToLoad.AddRange(@('name', 'description'))
+$groups = foreach ($g in $groupSearcher.FindAll()) {
+  $d = $g.Properties['description']
+  @{ name = [string]$g.Properties['name'][0]; description = $(if ($d.Count -gt 0) { [string]$d[0] } else { '' }) }
 }
+$display = $user.Properties['displayname']
 @{
   found = $true
-  user = @{ name = [string]$user.DisplayName; account = [string]$user.SamAccountName }
-  groups = @($groups | Sort-Object Name | ForEach-Object { @{ name = [string]$_.Name; description = [string]$_.Description } })
+  user = @{ name = $(if ($display.Count -gt 0) { [string]$display[0] } else { '' }); account = [string]$user.Properties['samaccountname'][0] }
+  groups = @($groups | Sort-Object { $_.name })
 } | ConvertTo-Json -Compress -Depth 4
 `
 

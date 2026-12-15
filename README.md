@@ -56,4 +56,4 @@ The dependency-free tests use Node's built-in TypeScript support (Node 22.18+ or
 
 ## AD group lookup
 
-The **AD groups** page lists the Active Directory groups (name and description) for a user ID (the AD account name). The dev/preview server (`npm run dev` / `npm run preview`) answers the lookup itself by running PowerShell `Get-ADUser`/`Get-ADGroup` as the signed-in user, so it needs a domain-joined Windows machine with the RSAT ActiveDirectory module. Tick "Include nested groups" to include inherited membership.
+The **AD groups** page lists the Active Directory groups (name and description) for a user ID (the AD account name). The dev/preview server (`npm run dev` / `npm run preview`) answers the lookup itself by querying AD through PowerShell's built-in ADSI searcher as the signed-in user, so it needs a domain-joined Windows machine (no extra modules). Tick "Include nested groups" to include inherited membership.
