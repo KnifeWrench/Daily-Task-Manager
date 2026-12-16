@@ -10,14 +10,29 @@ const SCRIPT = `
 $ErrorActionPreference = 'Stop'
 $id = $env:DAYLY_USER_ID
 $nested = $env:DAYLY_NESTED -eq '1'
-$searcher = [adsisearcher]"(&(objectCategory=person)(objectClass=user)(sAMAccountName=$id))"
-[void]$searcher.PropertiesToLoad.AddRange(@('displayname', 'samaccountname', 'distinguishedname'))
-$user = $searcher.FindOne()
+# Try the default domain first, then explicit ones (set DAYLY_AD_DOMAIN to force one).
+$candidates = @($env:DAYLY_AD_DOMAIN, '', $env:USERDNSDOMAIN, $env:USERDOMAIN) | Where-Object { $_ -ne $null } | Select-Object -Unique
+$user = $null; $root = $null; $lastError = $null
+foreach ($candidate in $candidates) {
+  try {
+    $root = if ($candidate) { [ADSI]"LDAP://$candidate" } else { $null }
+    $searcher = New-Object System.DirectoryServices.DirectorySearcher
+    if ($root) { $searcher.SearchRoot = $root }
+    $searcher.Filter = "(&(objectCategory=person)(objectClass=user)(sAMAccountName=$id))"
+    [void]$searcher.PropertiesToLoad.AddRange(@('displayname', 'samaccountname', 'distinguishedname'))
+    $user = $searcher.FindOne()
+    $lastError = $null
+    break
+  } catch { $lastError = $_ }
+}
+if ($lastError) { throw "Could not contact the domain (tried: $($candidates -join ', ')). Are you on the corporate network or VPN? $($lastError.Exception.Message)" }
 if (-not $user) { @{ found = $false } | ConvertTo-Json -Compress; exit 0 }
 $dn = [string]$user.Properties['distinguishedname'][0]
 $escaped = $dn.Replace('\\', '\\5c').Replace('*', '\\2a').Replace('(', '\\28').Replace(')', '\\29')
 $rule = if ($nested) { 'member:1.2.840.113556.1.4.1941:' } else { 'member' }
-$groupSearcher = [adsisearcher]"(&(objectCategory=group)($rule=$escaped))"
+$groupSearcher = New-Object System.DirectoryServices.DirectorySearcher
+if ($root) { $groupSearcher.SearchRoot = $root }
+$groupSearcher.Filter = "(&(objectCategory=group)($rule=$escaped))"
 $groupSearcher.PageSize = 1000
 [void]$groupSearcher.PropertiesToLoad.AddRange(@('name', 'description'))
 $groups = foreach ($g in $groupSearcher.FindAll()) {
