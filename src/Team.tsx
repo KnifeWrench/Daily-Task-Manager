@@ -94,7 +94,7 @@ export function Team({ onSelect }: { onSelect: (userId: string) => void }) {
       {error && <div className="error-banner" role="alert"><span>{error}</span><button onClick={() => setError('')}>Dismiss</button></div>}
       <div className="group-table-scroll fill-scroll">
         <table className="group-table team-table">
-          <thead><tr><th className="handle-cell"><span className="sr-only">Reorder</span></th><th className="check-cell"><span className="sr-only">Ticked</span></th>{header('firstName', 'First name')}{header('surname', 'Surname')}{header('userId', 'User ID')}<th className="menu-cell"><span className="sr-only">Actions</span></th></tr></thead>
+          <thead><tr><th className="handle-cell"><span className="sr-only">Reorder</span></th><th className="check-cell"><span className="sr-only">Ticked</span></th>{header('firstName', 'First name')}{header('surname', 'Surname')}{header('userId', 'User ID')}<th className="spacer-cell" aria-hidden="true" /><th className="menu-cell"><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>{members.map((member, index) => <tr key={member.id} className={`${dragging === member.id ? 'dragging' : ''} ${dropTarget === member.id ? 'drop-before' : ''}`}
             onDragOver={event => { if (dragging && dragging !== member.id) { event.preventDefault(); setDropTarget(member.id) } }}
             onDrop={event => { event.preventDefault(); if (dragging) move(dragging, member.id); setDragging(null); setDropTarget(null) }}>
@@ -103,6 +103,7 @@ export function Team({ onSelect }: { onSelect: (userId: string) => void }) {
             <td><button className="member-link" title={`Show AD groups for ${member.userId}`} onClick={() => onSelect(member.userId)}>{member.firstName}</button></td>
             <td>{member.surname}</td>
             <td>{member.userId}</td>
+            <td className="spacer-cell" />
             <td className="menu-cell">
               <button className="icon-button" aria-label={`Actions for ${member.firstName} ${member.surname}`.trim()} aria-expanded={menu === member.id} onClick={() => setMenu(menu === member.id ? null : member.id)}>⋯</button>
               {menu === member.id && <div className="row-menu">
