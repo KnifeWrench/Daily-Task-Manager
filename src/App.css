@@ -341,3 +341,12 @@ main { max-width: 1250px; margin: auto; padding: 45px 47px 26px; }
 .group-table th { position: sticky; top: 0; background: var(--mantle); text-align: left; font-size: 10px; color: var(--muted); padding: 10px 14px; border-bottom: 1px solid var(--border); }
 .group-table td { padding: 9px 14px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; vertical-align: top; }
 .group-table td:first-child { font-weight: 550; white-space: nowrap; }
+
+.main-shell { display: flex; flex-direction: column; min-height: 100vh; }
+.main-shell > .topbar { flex-shrink: 0; }
+main.fill-page { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; gap: 14px; height: calc(100vh - 73px); }
+.fill-results { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.fill-scroll { flex: 1; min-height: 0; max-height: none; }
+.sort-button { font: inherit; color: inherit; font-weight: 600; padding: 0; }
+.member-link { color: var(--accent); text-decoration: underline; font-size: 12px; font-weight: 550; text-align: left; }
+.team-page .quick-add-form { flex-shrink: 0; }
