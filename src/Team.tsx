@@ -94,12 +94,13 @@ export function Team({ onSelect }: { onSelect: (userId: string) => void }) {
       {error && <div className="error-banner" role="alert"><span>{error}</span><button onClick={() => setError('')}>Dismiss</button></div>}
       <div className="group-table-scroll fill-scroll">
         <table className="group-table team-table">
-          <thead><tr><th className="handle-cell"><span className="sr-only">Reorder</span></th>{header('firstName', 'First name')}{header('surname', 'Surname')}{header('userId', 'User ID')}<th className="menu-cell"><span className="sr-only">Actions</span></th></tr></thead>
+          <thead><tr><th className="handle-cell"><span className="sr-only">Reorder</span></th><th className="check-cell"><span className="sr-only">Ticked</span></th>{header('firstName', 'First name')}{header('surname', 'Surname')}{header('userId', 'User ID')}<th className="menu-cell"><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>{members.map((member, index) => <tr key={member.id} className={`${dragging === member.id ? 'dragging' : ''} ${dropTarget === member.id ? 'drop-before' : ''}`}
             onDragOver={event => { if (dragging && dragging !== member.id) { event.preventDefault(); setDropTarget(member.id) } }}
             onDrop={event => { event.preventDefault(); if (dragging) move(dragging, member.id); setDragging(null); setDropTarget(null) }}>
             <td className="handle-cell"><span className="drag-handle" draggable title="Drag to reorder" onDragStart={event => { event.dataTransfer.setData('text/plain', member.id); event.dataTransfer.effectAllowed = 'move'; setDragging(member.id); setMenu(null) }} onDragEnd={() => { setDragging(null); setDropTarget(null) }}>⋮⋮</span></td>
-            <td><span className="name-cell"><input type="checkbox" aria-label={`Tick ${member.firstName} ${member.surname}`.trim()} checked={member.checked} onChange={event => update(members.map(item => item.id === member.id ? { ...item, checked: event.target.checked } : item))} /><button className="member-link" title={`Show AD groups for ${member.userId}`} onClick={() => onSelect(member.userId)}>{member.firstName}</button></span></td>
+            <td className="check-cell"><input type="checkbox" aria-label={`Tick ${member.firstName} ${member.surname}`.trim()} checked={member.checked} onChange={event => update(members.map(item => item.id === member.id ? { ...item, checked: event.target.checked } : item))} /></td>
+            <td><button className="member-link" title={`Show AD groups for ${member.userId}`} onClick={() => onSelect(member.userId)}>{member.firstName}</button></td>
             <td>{member.surname}</td>
             <td>{member.userId}</td>
             <td className="menu-cell">
