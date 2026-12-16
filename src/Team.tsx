@@ -100,12 +100,15 @@ export function Team({ onSelect }: { onSelect: (userId: string) => void }) {
             onDrop={event => { event.preventDefault(); if (dragging) move(dragging, member.id); setDragging(null); setDropTarget(null) }}>
             <td className="handle-cell"><span className="drag-handle" draggable title="Drag to reorder" onDragStart={event => { event.dataTransfer.setData('text/plain', member.id); event.dataTransfer.effectAllowed = 'move'; setDragging(member.id); setMenu(null) }} onDragEnd={() => { setDragging(null); setDropTarget(null) }}>⋮⋮</span></td>
             <td className="check-cell"><input type="checkbox" aria-label={`Tick ${member.firstName} ${member.surname}`.trim()} checked={member.checked} onChange={event => update(members.map(item => item.id === member.id ? { ...item, checked: event.target.checked } : item))} /></td>
-            <td><button className="member-link" title={`Show AD groups for ${member.userId}`} onClick={() => onSelect(member.userId)}>{member.firstName}</button></td>
+            <td>{member.firstName}</td>
             <td>{member.surname}</td>
             <td>{member.userId}</td>
             <td className="spacer-cell" />
             <td className="menu-cell">
+              <div className="row-actions">
+              <button className="icon-button" title={`Show AD groups for ${member.userId}`} aria-label={`Look up AD groups for ${member.firstName} ${member.surname}`.trim()} onClick={() => onSelect(member.userId)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></svg></button>
               <button className="icon-button" aria-label={`Actions for ${member.firstName} ${member.surname}`.trim()} aria-expanded={menu === member.id} onClick={() => setMenu(menu === member.id ? null : member.id)}>⋯</button>
+              </div>
               {menu === member.id && <div className="row-menu">
                 <button disabled={index === 0} onClick={() => { move(member.id, members[index - 1].id); setMenu(null) }}>Move up</button>
                 <button disabled={index === members.length - 1} onClick={() => { move(member.id, members[index + 2]?.id); setMenu(null) }}>Move down</button>
