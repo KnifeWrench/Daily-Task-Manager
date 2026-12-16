@@ -4,6 +4,7 @@ import { addDays, dateKey, DEFAULT_WORKING_DAYS, isDateKey, isWorkingDay, linkif
 import type { PlannerData, Task } from './tasks'
 import { createBackup, LOCKS_UNAVAILABLE, PlannerConflictError, readBackup, readStoredPlanner, savePlanner, STORAGE_KEY } from './storage'
 import { GroupLookup } from './GroupLookup'
+import { Team } from './Team'
 import './App.css'
 
 const longDate = (date: string) => parseDate(date).toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' })
@@ -75,7 +76,8 @@ function App() {
   const [selected, setSelected] = useState(dateKey)
   const [range, setRange] = useState(() => ({ from: dateKey(), to: addDays(dateKey(), LOAD_STEP - 1) }))
   const [month, setMonth] = useState(() => `${dateKey().slice(0, 7)}-01`)
-  const [view, setView] = useState<'planner' | 'completed' | 'groups'>('planner')
+  const [lookup, setLookup] = useState<{ userId: string; n: number }>()
+  const [view, setView] = useState<'planner' | 'completed' | 'groups' | 'team'>('planner')
   const [query, setQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [hideCompleted, setHideCompleted] = useState(false)
@@ -393,7 +395,8 @@ function App() {
         <nav className="main-nav" aria-label="Main navigation">
           <button className={view === 'planner' ? 'nav-item active' : 'nav-item'} onClick={() => setView('planner')}><Icon name="calendar" />Daily planner<span className="nav-indicator" /></button>
           <button className={view === 'completed' ? 'nav-item active' : 'nav-item'} onClick={() => setView('completed')}><Icon name="circle" />Completed<span className="nav-count">{tasks.filter(task => task.completed).length}</span></button>
-          <button className={view === 'groups' ? 'nav-item active' : 'nav-item'} onClick={() => setView('groups')}><Icon name="search" />AD groups</button>
+          <button className={view === 'groups' ? 'nav-item active' : 'nav-item'} onClick={() => setView('groups')}><Icon name="search" />My Groups</button>
+          <button className={view === 'team' ? 'nav-item active' : 'nav-item'} onClick={() => setView('team')}><Icon name="subtask" />Team</button>
         </nav>
         <div className="mini-calendar">
           <div className="mini-calendar-title">
@@ -419,8 +422,8 @@ function App() {
       </aside>
 
       <div className="main-shell">
-        <header className="topbar"><div className="breadcrumb"><Icon name="calendar" size={17} /><span>Your workspace</span><span className="breadcrumb-divider">/</span><strong>{view === 'planner' ? 'Daily planner' : view === 'groups' ? 'AD groups' : 'Completed'}</strong></div><div className="topbar-actions"><span className="local-label"><span />Local workspace</span><button className="icon-button" aria-label="Settings" title="Settings" onClick={() => setSettingsOpen(true)}><Icon name="settings" size={18} /></button></div></header>
-        {view === 'groups' ? <GroupLookup /> : <main aria-busy={saving}>
+        <header className="topbar"><div className="breadcrumb"><Icon name="calendar" size={17} /><span>Your workspace</span><span className="breadcrumb-divider">/</span><strong>{view === 'planner' ? 'Daily planner' : view === 'groups' ? 'My Groups' : view === 'team' ? 'Team' : 'Completed'}</strong></div><div className="topbar-actions"><span className="local-label"><span />Local workspace</span><button className="icon-button" aria-label="Settings" title="Settings" onClick={() => setSettingsOpen(true)}><Icon name="settings" size={18} /></button></div></header>
+        {view === 'groups' ? <GroupLookup request={lookup} /> : view === 'team' ? <Team onSelect={userId => { setLookup(previous => ({ userId, n: (previous?.n ?? 0) + 1 })); setView('groups') }} /> : <main aria-busy={saving}>
           <h1 className="sr-only">{view === 'planner' ? 'Daily planner' : 'Completed tasks'}</h1>
           {error && <div className="error-banner" role="alert"><span>{error}</span>{loadFailed ? <><button disabled={saving || !navigator.locks} onClick={resetStorage}>Reset local data</button><button onClick={() => setSettingsOpen(true)}>Backups</button></> : <button onClick={() => setError('')}>Dismiss</button>}</div>}
 
